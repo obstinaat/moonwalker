@@ -1,9 +1,14 @@
-mod camera_controller;
-mod planet;
-mod player;
+mod camera;
+mod interaction;
+mod inventory;
+mod messages;
+mod movement;
+mod skills;
 mod ui;
+mod world;
 
 use bevy::diagnostic::FrameTimeDiagnosticsPlugin;
+use bevy::picking::prelude::*;
 use bevy::prelude::*;
 
 fn main() {
@@ -20,29 +25,41 @@ fn main() {
             }),
             ..default()
         }))
-        .add_plugins(FrameTimeDiagnosticsPlugin::default())
+        .add_plugins((FrameTimeDiagnosticsPlugin::default(), MeshPickingPlugin))
         .insert_resource(GlobalAmbientLight {
-            color: Color::srgb(0.55, 0.6, 0.75),
-            brightness: 180.0,
+            color: Color::srgb(0.6, 0.62, 0.7),
+            brightness: 220.0,
             affects_lightmapped_meshes: true,
         })
-        .insert_resource(ClearColor(Color::srgb(0.02, 0.02, 0.06)))
+        .insert_resource(ClearColor(Color::srgb(0.5, 0.7, 0.9)))
         .add_systems(
             Startup,
             (
-                planet::spawn_planet,
-                player::spawn_player.after(planet::spawn_planet),
-                camera_controller::spawn_camera,
+                world::spawn_ground,
+                interaction::spawn_scenery.after(world::spawn_ground),
+                movement::spawn_player.after(world::spawn_ground),
+                camera::spawn_camera,
                 ui::spawn_ui,
+                skills::setup_skills,
+                inventory::setup_inventory,
+                messages::setup_messages,
+                interaction::setup_rng,
                 spawn_sun,
             ),
         )
         .add_systems(
             Update,
             (
-                player::move_player,
-                camera_controller::update_camera.after(player::move_player),
+                world::draw_grid,
+                movement::advance_player,
+                interaction::start_pending_actions.after(movement::advance_player),
+                interaction::tick_chopping.after(interaction::start_pending_actions),
+                interaction::respawn_trees,
+                camera::update_camera.after(movement::advance_player),
                 ui::update_fps_text,
+                ui::update_skill_text,
+                ui::update_message_log,
+                ui::update_inventory_ui,
             ),
         )
         .run();
@@ -51,7 +68,7 @@ fn main() {
 fn spawn_sun(mut commands: Commands) {
     commands.spawn((
         DirectionalLight {
-            illuminance: 9000.0,
+            illuminance: 9500.0,
             shadows_enabled: true,
             ..default()
         },

@@ -1,7 +1,7 @@
 use bevy::input::mouse::{AccumulatedMouseMotion, MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
 
-use crate::player::Player;
+use crate::movement::Player;
 
 #[derive(Component)]
 pub struct CameraRig {
@@ -14,31 +14,34 @@ pub struct CameraRig {
 impl Default for CameraRig {
     fn default() -> Self {
         Self {
-            distance: 9.0,
-            height: 2.5,
-            yaw: 0.0,
-            pitch: 0.35,
+            distance: 14.0,
+            height: 3.0,
+            yaw: 0.7,
+            pitch: 0.95,
         }
     }
 }
 
-const MIN_DISTANCE: f32 = 3.0;
-const MAX_DISTANCE: f32 = 20.0;
-const MIN_PITCH: f32 = -1.3;
-const MAX_PITCH: f32 = 1.3;
+const MIN_DISTANCE: f32 = 5.0;
+const MAX_DISTANCE: f32 = 26.0;
+const MIN_PITCH: f32 = 0.35;
+const MAX_PITCH: f32 = 1.45;
+const KEY_ROTATE_SPEED: f32 = 1.8;
 
 pub fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         CameraRig::default(),
-        Transform::from_xyz(0.0, 5.0, 12.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_xyz(0.0, 10.0, 14.0).looking_at(Vec3::ZERO, Vec3::Y),
     ));
 }
 
-/// Orbits and follows the player around the planet, keeping the camera's
-/// "up" aligned with the player's local surface normal so it never rolls
-/// strangely as the player walks over the horizon.
+/// A RuneScape-style orbit camera: it always follows the player's position,
+/// but its yaw/pitch/zoom are controlled independently by the player (arrow
+/// keys or a mouse drag), not tied to which way the character is facing.
 pub fn update_camera(
+    time: Res<Time>,
+    keys: Res<ButtonInput<KeyCode>>,
     mouse_buttons: Res<ButtonInput<MouseButton>>,
     mouse_motion: Res<AccumulatedMouseMotion>,
     mut wheel_events: MessageReader<MouseWheel>,
@@ -52,7 +55,14 @@ pub fn update_camera(
         return;
     };
 
-    if mouse_buttons.pressed(MouseButton::Right) {
+    if keys.pressed(KeyCode::ArrowLeft) {
+        rig.yaw += KEY_ROTATE_SPEED * time.delta_secs();
+    }
+    if keys.pressed(KeyCode::ArrowRight) {
+        rig.yaw -= KEY_ROTATE_SPEED * time.delta_secs();
+    }
+
+    if mouse_buttons.pressed(MouseButton::Right) || mouse_buttons.pressed(MouseButton::Middle) {
         let delta = mouse_motion.delta;
         rig.yaw -= delta.x * 0.005;
         rig.pitch = (rig.pitch - delta.y * 0.005).clamp(MIN_PITCH, MAX_PITCH);
@@ -60,18 +70,16 @@ pub fn update_camera(
 
     for event in wheel_events.read() {
         let scroll = match event.unit {
-            MouseScrollUnit::Line => event.y * 0.6,
-            MouseScrollUnit::Pixel => event.y * 0.02,
+            MouseScrollUnit::Line => event.y * 0.8,
+            MouseScrollUnit::Pixel => event.y * 0.03,
         };
         rig.distance = (rig.distance - scroll).clamp(MIN_DISTANCE, MAX_DISTANCE);
     }
 
-    let player_up = player_transform.rotation * Vec3::Y;
-    let orbit_rotation =
-        player_transform.rotation * Quat::from_euler(EulerRot::YXZ, rig.yaw, rig.pitch, 0.0);
+    let orbit_rotation = Quat::from_euler(EulerRot::YXZ, rig.yaw, rig.pitch, 0.0);
     let offset = orbit_rotation * Vec3::new(0.0, 0.0, rig.distance);
+    let focus = player_transform.translation + Vec3::Y * rig.height * 0.3;
 
-    let target = player_transform.translation + player_up * rig.height * 0.4;
-    camera_transform.translation = player_transform.translation + offset + player_up * rig.height;
-    camera_transform.look_at(target, player_up);
+    camera_transform.translation = player_transform.translation + offset + Vec3::Y * rig.height;
+    camera_transform.look_at(focus, Vec3::Y);
 }
