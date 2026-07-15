@@ -24,9 +24,13 @@ impl Default for CameraRig {
 
 const MIN_DISTANCE: f32 = 5.0;
 const MAX_DISTANCE: f32 = 26.0;
-const MIN_PITCH: f32 = 0.35;
-const MAX_PITCH: f32 = 1.45;
+// Almost horizon-level up to almost straight down. We stop just shy of
+// FRAC_PI_2 so the view direction never goes exactly parallel to the "up"
+// vector `look_at` uses, which would otherwise produce a degenerate rotation.
+const MIN_PITCH: f32 = 0.08;
+const MAX_PITCH: f32 = std::f32::consts::FRAC_PI_2 - 0.02;
 const KEY_ROTATE_SPEED: f32 = 1.8;
+const KEY_PITCH_SPEED: f32 = 1.2;
 
 pub fn spawn_camera(mut commands: Commands) {
     commands.spawn((
@@ -60,6 +64,12 @@ pub fn update_camera(
     }
     if keys.pressed(KeyCode::ArrowRight) {
         rig.yaw -= KEY_ROTATE_SPEED * time.delta_secs();
+    }
+    if keys.pressed(KeyCode::ArrowUp) {
+        rig.pitch = (rig.pitch + KEY_PITCH_SPEED * time.delta_secs()).clamp(MIN_PITCH, MAX_PITCH);
+    }
+    if keys.pressed(KeyCode::ArrowDown) {
+        rig.pitch = (rig.pitch - KEY_PITCH_SPEED * time.delta_secs()).clamp(MIN_PITCH, MAX_PITCH);
     }
 
     if mouse_buttons.pressed(MouseButton::Right) || mouse_buttons.pressed(MouseButton::Middle) {
