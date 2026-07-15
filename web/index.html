@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Moonwalker</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #05050a;
+      overflow: hidden;
+    }
+    #bevy-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+    #bevy {
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+    }
+    #loading {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #eee;
+      font: 16px system-ui, sans-serif;
+      background: #05050a;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="bevy-container">
+    <canvas id="bevy"></canvas>
+    <div id="loading">Loading Moonwalker&hellip;</div>
+  </div>
+  <script type="module">
+    import init from "./moonwalker.js";
+
+    init().then(() => {
+      const loading = document.getElementById("loading");
+      if (loading) loading.remove();
+    }).catch((err) => {
+      const loading = document.getElementById("loading");
+      if (loading) loading.textContent = "Failed to load: " + err;
+      console.error(err);
+    });
+  </script>
+</body>
+</html>
